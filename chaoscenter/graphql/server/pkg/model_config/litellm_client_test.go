@@ -194,8 +194,8 @@ func TestWritesAreNotRetriedButReadsAreOnce(t *testing.T) {
 	if err != nil || len(models) != 2 {
 		t.Fatalf("ListModels() = %v, %v; want the second attempt's two models", models, err)
 	}
-	if models[0] != (RemoteModel{Alias: "static-fake", ModelID: "6bdfc587ee72ef87"}) ||
-		models[1] != (RemoteModel{Alias: "ace-test-1", ModelID: testDeployment.ModelID, DBModel: true}) {
+	if models[0] != (RemoteModel{Alias: "static-fake", ModelID: "6bdfc587ee72ef87", Provider: "openai/static-fake"}) ||
+		models[1] != (RemoteModel{Alias: "ace-test-1", ModelID: testDeployment.ModelID, DBModel: true, Provider: "openai/ace-test-1"}) {
 		t.Fatalf("ListModels() = %+v", models)
 	}
 }
@@ -311,5 +311,16 @@ func TestAdminURL(t *testing.T) {
 		if got := AdminURL(tc.admin, tc.openAI); got != tc.want {
 			t.Errorf("AdminURL(%q, %q) = %q, want %q", tc.admin, tc.openAI, got, tc.want)
 		}
+	}
+}
+
+func TestListModelsReadsTheAgentSelectableFlag(t *testing.T) {
+	_, client := newFakeLiteLLM(t, map[string][]reply{
+		"GET /v1/model/info": {{200, `{"data":[{"model_name":"claude-opus-5-5","litellm_params":{"model":"bedrock/us.anthropic.claude-opus-5-5"},"model_info":{"id":"c1","db_model":false,"ace_agent_selectable":true,"ace_label":"Claude Opus 5.5"}}]}`}},
+	})
+	models, err := client.ListModels(context.Background())
+	want := RemoteModel{Alias: "claude-opus-5-5", ModelID: "c1", AgentSelectable: true, Label: "Claude Opus 5.5", Provider: "bedrock/us.anthropic.claude-opus-5-5"}
+	if err != nil || len(models) != 1 || models[0] != want {
+		t.Fatalf("ListModels() = %+v, %v; want %+v", models, err, want)
 	}
 }
