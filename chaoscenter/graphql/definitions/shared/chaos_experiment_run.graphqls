@@ -22,6 +22,16 @@ extend type Query {
   Query to get experiment run stats
   """
   getExperimentRunStats(projectID: ID!): GetExperimentRunStatsResponse!
+
+  """Returns captured pod logs for one node of an experiment run."""
+  getExperimentRunLogs(
+    projectID: ID!
+    experimentRunID: ID!
+    nodeID: ID!
+    streamID: ID
+    after: String
+    first: Int
+  ): ExperimentRunLogPage! @authorized
 }
 
 extend type Mutation {
@@ -44,6 +54,68 @@ extend type Mutation {
   stopExperiment will halt all the ongoing runs of a particular experiment
   """
   stopExperimentRuns(projectID: ID!, experimentID:String!, experimentRunID: String, notifyID: String): Boolean! @authorized
+
+  """Receives an idempotent compressed log chunk from a verified infrastructure."""
+  ingestRunLogChunk(request: RunLogChunkInput!): RunLogChunkAck!
+}
+
+enum RunLogSource {
+  WORKFLOW
+  EXPERIMENT
+  RUNNER
+}
+
+enum RunLogCaptureStatus {
+  CAPTURING
+  COMPLETE
+  PARTIAL
+}
+
+input RunLogChunkInput {
+  infraID: InfraIdentity!
+  experimentRunID: ID!
+  nodeID: ID!
+  podUID: ID!
+  podName: String!
+  namespace: String!
+  container: String!
+  source: RunLogSource!
+  sequence: Int!
+  contentBase64: String!
+  sha256: String!
+  startedAt: String
+  finishedAt: String
+  status: RunLogCaptureStatus!
+}
+
+type RunLogChunkAck {
+  streamID: ID!
+  sequence: Int!
+  accepted: Boolean!
+}
+
+type RunLogStream {
+  streamID: ID!
+  source: RunLogSource!
+  podName: String!
+  namespace: String!
+  container: String!
+  status: RunLogCaptureStatus!
+}
+
+type RunLogChunk {
+  sequence: Int!
+  text: String!
+  startedAt: String
+  finishedAt: String
+}
+
+type ExperimentRunLogPage {
+  streams: [RunLogStream!]!
+  chunks: [RunLogChunk!]!
+  nextCursor: String
+  hasMore: Boolean!
+  archived: Boolean!
 }
 
 type AgentModelOption {

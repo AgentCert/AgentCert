@@ -677,7 +677,15 @@ litmusChaos: Litmus Chaos
 litmuschaos: agentcert
 loading: Loading, please wait...
 local: Locally in AgentCert
+logArchiveUnavailable: Logs were not captured for this run.
+logCapturePartial: Some logs could not be captured. Available logs are shown below.
+logCapturePending: Waiting for pod logs...
+logEmpty: This pod produced no logs.
 logErrorMessage: Unable to fetch logs from log service, please try after some time.
+logFollowLive: Follow live
+logPage: Page {{page}}
+logPauseFollow: Pause live
+logStream: Pod logs
 loginDescription: Login to create, orchestrate, analyze and collaborate your Chaos Experiments.
 loginToContinue: login to continue
 logs: Logs

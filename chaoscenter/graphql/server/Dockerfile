@@ -29,6 +29,7 @@ RUN echo "=== Checking generated files ===" \
     && echo "Generated GraphQL code is present"
 
 RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /output/server
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /output/runlog-bootstrap ./cmd/runlog-bootstrap
 
 # DEPLOY STAGE
 # Use Red Hat UBI minimal image as base
@@ -51,10 +52,11 @@ RUN microdnf -y update \
     && microdnf clean all
 
 COPY --from=builder /output/server $APP_DIR/
+COPY --from=builder /output/runlog-bootstrap $APP_DIR/
 COPY server/manifests/. $APP_DIR/manifests
 
 RUN chown -R 65534:0 $APP_DIR/manifests && chmod -R 755 $APP_DIR/manifests
-RUN chown 65534:0 $APP_DIR/server && chmod 755 $APP_DIR/server
+RUN chown 65534:0 $APP_DIR/server $APP_DIR/runlog-bootstrap && chmod 755 $APP_DIR/server $APP_DIR/runlog-bootstrap
 
 WORKDIR $APP_DIR
 USER 65534

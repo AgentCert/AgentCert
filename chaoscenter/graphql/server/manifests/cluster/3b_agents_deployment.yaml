@@ -17,6 +17,8 @@ data:
   # 3a_agents_rbac.yaml — RBAC only grants `get` on exactly these names).
   # Populated dynamically by ManifestParser from the app-charts catalog.
   TARGET_APP_NAMESPACES: "#{TARGET_APP_NAMESPACES}"
+  ACE_LOG_SPOOL_DIR: /var/lib/ace-run-logs
+  ACE_LOG_SPOOL_MAX_BYTES: "1073741824"
   COMPONENTS: |
     DEPLOYMENTS: #{INFRA_DEPLOYMENTS}
 ---
@@ -29,6 +31,17 @@ stringData:
   INFRA_ID: #{INFRA_ID}
   ACCESS_KEY: #{ACCESS_KEY}
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: subscriber-log-spool
+  namespace: #{INFRA_NAMESPACE}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -37,6 +50,8 @@ metadata:
   labels:
     app: subscriber
 spec:
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: subscriber
@@ -48,6 +63,9 @@ spec:
         agentcert.io/infra-id: "#{INFRA_ID}"
     spec:
       serviceAccountName: #{INFRA_SERVICE_ACCOUNT}
+      securityContext:
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
       #{IMAGE_PULL_SECRETS}
       #{TOLERATIONS}
       #{NODE_SELECTOR}
@@ -76,6 +94,9 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
+          volumeMounts:
+            - name: log-spool
+              mountPath: /var/lib/ace-run-logs
           resources:
             requests:
               memory: "300Mi"
@@ -85,6 +106,10 @@ spec:
               memory: "500Mi"
               cpu: "225m"
               ephemeral-storage: "1Gi"
+      volumes:
+        - name: log-spool
+          persistentVolumeClaim:
+            claimName: subscriber-log-spool
 ---
 apiVersion: apps/v1
 kind: Deployment

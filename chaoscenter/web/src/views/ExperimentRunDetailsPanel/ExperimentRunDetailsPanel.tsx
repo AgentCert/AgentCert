@@ -40,10 +40,8 @@ interface DetailsTabProps {
 
 const DetailsTabs = ({
   node,
-  namespace,
   phase,
   experimentRunID,
-  infraID,
   podID,
   manifest,
   probeData,
@@ -81,13 +79,9 @@ const DetailsTabs = ({
             title: getString('logs'),
             panel: (
               <LogsTabController
-                key={node.chaosData?.experimentPod ?? podID}
-                chaosData={node.chaosData}
-                nodeType={node.type}
-                namespace={namespace}
+                key={`${experimentRunID}:${podID}`}
                 phase={phase}
                 workflowRunID={experimentRunID}
-                infraID={infraID}
                 podID={podID}
               />
             )

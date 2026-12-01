@@ -7,6 +7,30 @@
     padding: var(--spacing-medium) var(--spacing-medium) var(--spacing-small) var(--spacing-medium);
   }
 }
+.logToolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px;
+  color: #fff;
+  background-color: var(--grey-900);
+
+  select {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+.logWarning {
+  padding: 8px;
+  color: #5e4200;
+  background-color: #fff4d5;
+}
 .resetFontColor {
   color: var(--black);
 }

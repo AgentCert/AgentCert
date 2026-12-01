@@ -1138,6 +1138,14 @@ type ExperimentRunFilterInput struct {
 	InfraTypes []*InfrastructureType `json:"infraTypes,omitempty"`
 }
 
+type ExperimentRunLogPage struct {
+	Streams    []*RunLogStream `json:"streams"`
+	Chunks     []*RunLogChunk  `json:"chunks"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+	HasMore    bool            `json:"hasMore"`
+	Archived   bool            `json:"archived"`
+}
+
 // Defines the details for a experiment run
 type ExperimentRunRequest struct {
 	// ID of the experiment
@@ -2833,6 +2841,45 @@ type RunChaosExperimentResponse struct {
 	NotifyID string `json:"notifyID"`
 }
 
+type RunLogChunk struct {
+	Sequence   int     `json:"sequence"`
+	Text       string  `json:"text"`
+	StartedAt  *string `json:"startedAt,omitempty"`
+	FinishedAt *string `json:"finishedAt,omitempty"`
+}
+
+type RunLogChunkAck struct {
+	StreamID string `json:"streamID"`
+	Sequence int    `json:"sequence"`
+	Accepted bool   `json:"accepted"`
+}
+
+type RunLogChunkInput struct {
+	InfraID         *InfraIdentity      `json:"infraID"`
+	ExperimentRunID string              `json:"experimentRunID"`
+	NodeID          string              `json:"nodeID"`
+	PodUID          string              `json:"podUID"`
+	PodName         string              `json:"podName"`
+	Namespace       string              `json:"namespace"`
+	Container       string              `json:"container"`
+	Source          RunLogSource        `json:"source"`
+	Sequence        int                 `json:"sequence"`
+	ContentBase64   string              `json:"contentBase64"`
+	Sha256          string              `json:"sha256"`
+	StartedAt       *string             `json:"startedAt,omitempty"`
+	FinishedAt      *string             `json:"finishedAt,omitempty"`
+	Status          RunLogCaptureStatus `json:"status"`
+}
+
+type RunLogStream struct {
+	StreamID  string              `json:"streamID"`
+	Source    RunLogSource        `json:"source"`
+	PodName   string              `json:"podName"`
+	Namespace string              `json:"namespace"`
+	Container string              `json:"container"`
+	Status    RunLogCaptureStatus `json:"status"`
+}
+
 // Defines the SSHKey details
 type SSHKey struct {
 	// Public SSH key authenticating into git repository
@@ -4202,6 +4249,92 @@ func (e *ProbeVerdict) UnmarshalGQL(v interface{}) error {
 }
 
 func (e ProbeVerdict) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+type RunLogCaptureStatus string
+
+const (
+	RunLogCaptureStatusCapturing RunLogCaptureStatus = "CAPTURING"
+	RunLogCaptureStatusComplete  RunLogCaptureStatus = "COMPLETE"
+	RunLogCaptureStatusPartial   RunLogCaptureStatus = "PARTIAL"
+)
+
+var AllRunLogCaptureStatus = []RunLogCaptureStatus{
+	RunLogCaptureStatusCapturing,
+	RunLogCaptureStatusComplete,
+	RunLogCaptureStatusPartial,
+}
+
+func (e RunLogCaptureStatus) IsValid() bool {
+	switch e {
+	case RunLogCaptureStatusCapturing, RunLogCaptureStatusComplete, RunLogCaptureStatusPartial:
+		return true
+	}
+	return false
+}
+
+func (e RunLogCaptureStatus) String() string {
+	return string(e)
+}
+
+func (e *RunLogCaptureStatus) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = RunLogCaptureStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid RunLogCaptureStatus", str)
+	}
+	return nil
+}
+
+func (e RunLogCaptureStatus) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+type RunLogSource string
+
+const (
+	RunLogSourceWorkflow   RunLogSource = "WORKFLOW"
+	RunLogSourceExperiment RunLogSource = "EXPERIMENT"
+	RunLogSourceRunner     RunLogSource = "RUNNER"
+)
+
+var AllRunLogSource = []RunLogSource{
+	RunLogSourceWorkflow,
+	RunLogSourceExperiment,
+	RunLogSourceRunner,
+}
+
+func (e RunLogSource) IsValid() bool {
+	switch e {
+	case RunLogSourceWorkflow, RunLogSourceExperiment, RunLogSourceRunner:
+		return true
+	}
+	return false
+}
+
+func (e RunLogSource) String() string {
+	return string(e)
+}
+
+func (e *RunLogSource) UnmarshalGQL(v interface{}) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = RunLogSource(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid RunLogSource", str)
+	}
+	return nil
+}
+
+func (e RunLogSource) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 

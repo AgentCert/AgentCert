@@ -37,7 +37,9 @@ import (
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/image_registry"
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/model_config"
 	probe "github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/probe/handler"
+	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/runlogs"
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/utils"
+	"github.com/sirupsen/logrus"
 )
 
 // This file will not be regenerated automatically.
@@ -62,6 +64,7 @@ type Resolver struct {
 	appHubService              apphub.Service
 	certificationService       *certification.Service
 	modelConfigService         model_config.Service
+	runLogService              *runlogs.Service
 }
 
 func NewConfig(mongodbOperator mongodb.MongoOperator) generated.Config {
@@ -109,6 +112,10 @@ func NewConfig(mongodbOperator mongodb.MongoOperator) generated.Config {
 	// Initialize AgentHub and AppsHub services
 	agentHubService := agenthub.NewService(agentRegistryService)
 	appHubService := apphub.NewService()
+	runLogService, err := runlogs.NewService(mongodbOperator.(*mongodb.MongoOperations).MongoClient.Database)
+	if err != nil {
+		logrus.WithError(err).Fatal("initialize experiment run log storage")
+	}
 
 	// Initialize Certification orchestrator (poller-based workflow that
 	// drives the four certifier APIs and persists state in MongoDB).
@@ -125,6 +132,7 @@ func NewConfig(mongodbOperator mongodb.MongoOperator) generated.Config {
 
 	//handler
 	chaosExperimentHandler := handler.NewChaosExperimentHandler(chaosExperimentService, chaosExperimentRunService, chaosInfrastructureService, gitOpsService, chaosExperimentOperator, chaosExperimentRunOperator, probeService, mongodbOperator)
+	chaosExperimentHandler.SetRunLogService(runLogService)
 	choasExperimentRunHandler := runHandler.NewChaosExperimentRunHandler(chaosExperimentRunService, chaosInfrastructureService, gitOpsService, chaosExperimentOperator, chaosExperimentRunOperator, probeService, mongodbOperator, agentRegistryOperator)
 	// Wire optional certification orchestrator so terminal experiment runs
 	// auto-trigger the bucketing-extraction pipeline (no UI call required).
@@ -154,6 +162,7 @@ func NewConfig(mongodbOperator mongodb.MongoOperator) generated.Config {
 			agentHubService:            agentHubService,
 			appHubService:              appHubService,
 			modelConfigService:         modelConfigService,
+			runLogService:              runLogService,
 		}}
 
 	config.Directives.Authorized = func(ctx context.Context, obj interface{}, next graphql.Resolver) (interface{}, error) {
