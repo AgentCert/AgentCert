@@ -187,7 +187,7 @@ Mongo is brought up as a single-node replica set in dev (admin auth, default
 | | [`chaos-charts`](../../chaos-charts/) — fault catalogue (ChaosHub source) |
 | | [`agent-sidecar`](../../agent-sidecar/) — stamps experiment identity on LLM calls |
 | | [`agentcert-stack`](../../agentcert-stack/) — LiteLLM bootstrap |
-| | [`flash-agent`](../../flash-agent/) — reference agent under test |
+| | [`flash-agent`](../../agents/flash-agent/) — reference agent under test |
 | | [`certifier`](../../certifier/) — trace → 12-section report pipeline |
 
 AgentCert never embeds the agents or apps it deploys — it only references them by
