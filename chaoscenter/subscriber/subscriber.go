@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
@@ -11,6 +12,8 @@ import (
 	"os/signal"
 	"runtime"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/gorilla/websocket"
 
@@ -22,6 +25,7 @@ import (
 	"github.com/kelseyhightower/envconfig"
 
 	"subscriber/pkg/k8s"
+	"subscriber/pkg/logcollector"
 	"subscriber/pkg/types"
 
 	"github.com/sirupsen/logrus"
@@ -137,7 +141,8 @@ func init() {
 
 func main() {
 	stopCh := make(chan struct{})
-	sigCh := make(chan os.Signal)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	stream := make(chan types.WorkflowEvent, 10)
 
 	subscriberGraphql := graphql.NewSubscriberGql()
@@ -146,6 +151,19 @@ func main() {
 	subscriberUtils := utils.NewSubscriberUtils(subscriberEvents, subscriberK8s)
 	subscriberEventOperations := events.NewSubscriberEventsOperator(subscriberGraphql, subscriberK8s)
 	subscriberRequests := requests.NewSubscriberRequests(subscriberK8s, subscriberUtils)
+	kubeConfig, err := subscriberK8s.GetKubeConfig()
+	if err != nil {
+		logrus.WithError(err).Fatal("initialize log collector Kubernetes client")
+	}
+	collector, err := logcollector.New(kubeConfig, infraData)
+	if err != nil {
+		logrus.WithError(err).Fatal("initialize log collector")
+	}
+	collectorDone := make(chan struct{})
+	go func() {
+		defer close(collectorDone)
+		collector.Run(ctx)
+	}()
 	//start events event watcher
 
 	subscriberEventOperations.WorkflowEventWatcher(stopCh, stream, infraData)
@@ -158,8 +176,11 @@ func main() {
 	// listen for agent actions
 	go subscriberRequests.AgentConnect(infraData)
 
-	signal.Notify(sigCh, os.Kill, os.Interrupt)
-	<-sigCh
+	<-ctx.Done()
 	close(stopCh)
-	close(stream)
+	select {
+	case <-collectorDone:
+	case <-time.After(10 * time.Second):
+		logrus.Warn("timed out waiting for log collector shutdown; queued chunks remain on spool")
+	}
 }

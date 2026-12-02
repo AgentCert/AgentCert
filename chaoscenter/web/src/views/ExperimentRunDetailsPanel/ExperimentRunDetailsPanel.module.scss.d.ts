@@ -9,6 +9,8 @@ declare namespace ExperimentRunDetailsPanelModuleScssNamespace {
     errorBox: string;
     gridGroup: string;
     logSectionContainer: string;
+    logToolbar: string;
+    logWarning: string;
     naBox: string;
     probeBox: string;
     probeResults: string;

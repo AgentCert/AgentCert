@@ -25,11 +25,11 @@ is: *when my cluster degrades, does my agent help, or make things worse?* AgentC
 
 | Concern | How AgentCert addresses it |
 |---------|---------------------------|
-| Controlled fault injection | LitmusChaos experiments — pod-delete, CPU/memory hog, network corruption, DNS spoofing, disk fill, install/uninstall lifecycle — selected from [`chaos-charts`](../../tree/chaos-charts) |
-| A real system under test | A microservices target deployed from [`app-charts`](../../tree/app-charts) with Prometheus, Grafana, Kubernetes-MCP, Prometheus-MCP |
-| A registered agent | First-class agent registry with versioned container images, capabilities, Langfuse linkage, and a health scheduler. Installed via [`agent-charts`](../../tree/agent-charts) |
-| Auditable LLM behaviour | Every agent ↔ LLM call is intercepted by the [`agent-sidecar`](../../tree/agent-sidecar), stamped with experiment identity, routed through LiteLLM, and persisted to Langfuse |
-| Statistical certification | Traces are ingested by the [`certifier`](../../tree/certifier) and turned into a 12-section HTML/PDF report |
+| Controlled fault injection | LitmusChaos experiments — pod-delete, CPU/memory hog, network corruption, DNS spoofing, disk fill, install/uninstall lifecycle — selected from [`chaos-charts`](../chaos-charts) |
+| A real system under test | A microservices target deployed from [`app-charts`](../app-charts) with Prometheus, Grafana, Kubernetes-MCP, Prometheus-MCP |
+| A registered agent | First-class agent registry with versioned container images, capabilities, Langfuse linkage, and a health scheduler. Installed via [`agent-charts`](../agent-charts) |
+| Auditable LLM behaviour | Agent LLM calls can be routed through the [`agent-sidecar`](../agent-sidecar), stamped with experiment identity, forwarded to LiteLLM, and persisted to Langfuse |
+| Statistical certification | Traces are ingested by the [`certifier`](../certifier) and turned into a 12-section HTML/PDF report |
 
 ---
 
@@ -56,8 +56,9 @@ Full diagram, service map, image names, and per-namespace install stages live in
 
 ## Documentation
 
-The reference material is in [`docs/`](docs/) — eight focused files covering one
-subsystem each. Read them in the order below for a first pass.
+The core reference material is in [`docs/`](docs/). Read the guides below in
+order for a first pass; the directory also contains targeted troubleshooting
+and certification guides.
 
 | Doc | Subsystem | What it covers |
 |-----|-----------|----------------|
@@ -68,6 +69,7 @@ subsystem each. Read them in the order below for a first pass.
 | [Observability](docs/observability.md) | `pkg/observability` | `LangfuseTracer` with deterministic IDs, content-signature dedup, workflow-node state cache, SLA config |
 | [MCP Infrastructure](docs/mcp-infrastructure.md) | Stage-4 manifest | `kubernetes-mcp-server` + `prometheus-mcp-server` deployment, placeholders, in-cluster DNS, how agents discover the servers |
 | [Experiment Flow](docs/experiment-flow.md) | End-to-end | A single run from UI click to PDF — every step, every code reference, every failure mode |
+| [Certification Flow](docs/certification-flow.md) | Reporting | How a completed experiment is sent to the certifier |
 | [Development](docs/development.md) | Local dev | Prerequisites, monorepo bootstrap vs standalone, Makefile targets, image map, full env-var reference, common workflows |
 
 ---
@@ -78,9 +80,9 @@ For the fastest path — including LiteLLM, MongoDB, and the agents — use the 
 bootstrap from the repo root:
 
 ```bash
-cd /srv/projects/ace-monorepo
-./scripts/start-local-services.sh     # mongo (rs0) + AgentCert + LiteLLM
-./scripts/build-and-push.sh           # rebuild custom images
+# From the ace-monorepo root, after configuring .env (see the root README):
+./scripts/start-local-services.sh --deploy  # supporting services
+./scripts/build-and-push.sh                  # rebuild custom images locally
 ```
 
 To run AgentCert standalone (Go services in `go run` mode, web in `yarn dev`), see [`docs/development.md`](docs/development.md).
@@ -122,19 +124,18 @@ AgentCert/
 
 | Repository | Role |
 |------------|------|
-| [`chaos-charts`](../../tree/chaos-charts) | Fault catalogue (ChaosHub source) |
-| [`agent-charts`](../../tree/agent-charts) | Helm charts for AI agents + `install-agent` image |
-| [`app-charts`](../../tree/app-charts) | Helm charts for target apps + `install-app` image |
-| [`agent-sidecar`](../../tree/agent-sidecar) | Transparent HTTP proxy stamping experiment identity onto LLM calls |
-| [`flash-agent`](../../tree/flash-agent) | Reference FLASH-style ITOps agent under test |
-| [`agentcert-stack`](../../tree/agentcert-stack) | LiteLLM bootstrap (Docker Compose + K8s manifests + model registry) |
-| [`certifier`](../../tree/certifier) | Trace-to-certification pipeline (4 phases → 12-section HTML/PDF report) |
+| [`chaos-charts`](../chaos-charts) | Fault catalogue (ChaosHub source) |
+| [`agent-charts`](../agent-charts) | Helm charts for AI agents + `install-agent` image |
+| [`app-charts`](../app-charts) | Helm charts for target apps + `install-app` image |
+| [`agent-sidecar`](../agent-sidecar) | Transparent HTTP proxy stamping experiment identity onto LLM calls |
+| [`flash-agent`](../agents/flash-agent) | Reference FLASH-style ITOps agent under test |
+| [`agentcert-stack`](../agentcert-stack) | LiteLLM bootstrap (Docker Compose + K8s manifests + model registry) |
+| [`certifier`](../certifier) | Trace-to-certification pipeline (phases 0–4 → 12-section HTML/PDF report) |
 
 ---
 
 ## License
 
-<<<<<<< HEAD
 AgentCert is licensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE).
 
 This project is a fork of [LitmusChaos ChaosCenter v3.0.0](https://github.com/litmuschaos/litmus)
@@ -144,7 +145,3 @@ Copyright 2026 AgentCert Authors, also under Apache 2.0.
 
 See [NOTICE](NOTICE) for full upstream attribution and third-party dependency information
 as required by Apache 2.0 Section 4(d).
-=======
-Apache 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Upstream LitmusChaos code retains its Apache-2.0
-attribution wherever it survives unchanged.
->>>>>>> 66bc0c8 (chore(license): replace MIT with Apache 2.0, add NOTICE)

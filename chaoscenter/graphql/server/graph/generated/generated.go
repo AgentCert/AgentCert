@@ -452,6 +452,14 @@ type ComplexityRoot struct {
 		Weightages         func(childComplexity int) int
 	}
 
+	ExperimentRunLogPage struct {
+		Archived   func(childComplexity int) int
+		Chunks     func(childComplexity int) int
+		HasMore    func(childComplexity int) int
+		NextCursor func(childComplexity int) int
+		Streams    func(childComplexity int) int
+	}
+
 	Experiments struct {
 		CSV  func(childComplexity int) int
 		Desc func(childComplexity int) int
@@ -879,6 +887,7 @@ type ComplexityRoot struct {
 		GenerateSSHKey            func(childComplexity int) int
 		GetManifestWithInfraID    func(childComplexity int, projectID string, infraID string, accessKey string) int
 		GitopsNotifier            func(childComplexity int, clusterInfo model.InfraIdentity, experimentID string) int
+		IngestRunLogChunk         func(childComplexity int, request model.RunLogChunkInput) int
 		KubeNamespace             func(childComplexity int, request model.KubeNamespaceData) int
 		KubeObj                   func(childComplexity int, request model.KubeObjectData) int
 		PodLog                    func(childComplexity int, request model.PodLog) int
@@ -1000,6 +1009,7 @@ type ComplexityRoot struct {
 		GetEnvironmentVariables      func(childComplexity int) int
 		GetExperiment                func(childComplexity int, projectID string, experimentID string) int
 		GetExperimentRun             func(childComplexity int, projectID string, experimentRunID *string, notifyID *string) int
+		GetExperimentRunLogs         func(childComplexity int, projectID string, experimentRunID string, nodeID string, streamID *string, after *string, first *int) int
 		GetExperimentRunStats        func(childComplexity int, projectID string) int
 		GetExperimentStats           func(childComplexity int, projectID string) int
 		GetFaultCatalog              func(childComplexity int, projectID string) int
@@ -1076,6 +1086,28 @@ type ComplexityRoot struct {
 
 	RunChaosExperimentResponse struct {
 		NotifyID func(childComplexity int) int
+	}
+
+	RunLogChunk struct {
+		FinishedAt func(childComplexity int) int
+		Sequence   func(childComplexity int) int
+		StartedAt  func(childComplexity int) int
+		Text       func(childComplexity int) int
+	}
+
+	RunLogChunkAck struct {
+		Accepted func(childComplexity int) int
+		Sequence func(childComplexity int) int
+		StreamID func(childComplexity int) int
+	}
+
+	RunLogStream struct {
+		Container func(childComplexity int) int
+		Namespace func(childComplexity int) int
+		PodName   func(childComplexity int) int
+		Source    func(childComplexity int) int
+		Status    func(childComplexity int) int
+		StreamID  func(childComplexity int) int
 	}
 
 	SSHKey struct {
@@ -1172,6 +1204,7 @@ type MutationResolver interface {
 	ChaosExperimentRun(ctx context.Context, request model.ExperimentRunRequest) (string, error)
 	RunChaosExperiment(ctx context.Context, experimentID string, projectID string, modelAlias *string) (*model.RunChaosExperimentResponse, error)
 	StopExperimentRuns(ctx context.Context, projectID string, experimentID string, experimentRunID *string, notifyID *string) (bool, error)
+	IngestRunLogChunk(ctx context.Context, request model.RunLogChunkInput) (*model.RunLogChunkAck, error)
 	RegisterInfra(ctx context.Context, projectID string, request model.RegisterInfraRequest) (*model.RegisterInfraResponse, error)
 	ConfirmInfraRegistration(ctx context.Context, request model.InfraIdentity) (*model.ConfirmInfraRegistrationResponse, error)
 	DeleteInfra(ctx context.Context, projectID string, infraID string) (string, error)
@@ -1229,6 +1262,7 @@ type QueryResolver interface {
 	GetExperimentRun(ctx context.Context, projectID string, experimentRunID *string, notifyID *string) (*model.ExperimentRun, error)
 	ListExperimentRun(ctx context.Context, projectID string, request model.ListExperimentRunRequest) (*model.ListExperimentRunResponse, error)
 	GetExperimentRunStats(ctx context.Context, projectID string) (*model.GetExperimentRunStatsResponse, error)
+	GetExperimentRunLogs(ctx context.Context, projectID string, experimentRunID string, nodeID string, streamID *string, after *string, first *int) (*model.ExperimentRunLogPage, error)
 	GetInfra(ctx context.Context, projectID string, infraID string) (*model.Infra, error)
 	ListInfras(ctx context.Context, projectID string, request *model.ListInfraRequest) (*model.ListInfraResponse, error)
 	GetInfraDetails(ctx context.Context, infraID string, projectID string) (*model.Infra, error)
@@ -3315,6 +3349,41 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.ExperimentRun.Weightages(childComplexity), true
+
+	case "ExperimentRunLogPage.archived":
+		if e.complexity.ExperimentRunLogPage.Archived == nil {
+			break
+		}
+
+		return e.complexity.ExperimentRunLogPage.Archived(childComplexity), true
+
+	case "ExperimentRunLogPage.chunks":
+		if e.complexity.ExperimentRunLogPage.Chunks == nil {
+			break
+		}
+
+		return e.complexity.ExperimentRunLogPage.Chunks(childComplexity), true
+
+	case "ExperimentRunLogPage.hasMore":
+		if e.complexity.ExperimentRunLogPage.HasMore == nil {
+			break
+		}
+
+		return e.complexity.ExperimentRunLogPage.HasMore(childComplexity), true
+
+	case "ExperimentRunLogPage.nextCursor":
+		if e.complexity.ExperimentRunLogPage.NextCursor == nil {
+			break
+		}
+
+		return e.complexity.ExperimentRunLogPage.NextCursor(childComplexity), true
+
+	case "ExperimentRunLogPage.streams":
+		if e.complexity.ExperimentRunLogPage.Streams == nil {
+			break
+		}
+
+		return e.complexity.ExperimentRunLogPage.Streams(childComplexity), true
 
 	case "Experiments.CSV":
 		if e.complexity.Experiments.CSV == nil {
@@ -5420,6 +5489,18 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.Mutation.GitopsNotifier(childComplexity, args["clusterInfo"].(model.InfraIdentity), args["experimentID"].(string)), true
 
+	case "Mutation.ingestRunLogChunk":
+		if e.complexity.Mutation.IngestRunLogChunk == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_ingestRunLogChunk_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.IngestRunLogChunk(childComplexity, args["request"].(model.RunLogChunkInput)), true
+
 	case "Mutation.kubeNamespace":
 		if e.complexity.Mutation.KubeNamespace == nil {
 			break
@@ -6262,6 +6343,18 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.Query.GetExperimentRun(childComplexity, args["projectID"].(string), args["experimentRunID"].(*string), args["notifyID"].(*string)), true
 
+	case "Query.getExperimentRunLogs":
+		if e.complexity.Query.GetExperimentRunLogs == nil {
+			break
+		}
+
+		args, err := ec.field_Query_getExperimentRunLogs_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.GetExperimentRunLogs(childComplexity, args["projectID"].(string), args["experimentRunID"].(string), args["nodeID"].(string), args["streamID"].(*string), args["after"].(*string), args["first"].(*int)), true
+
 	case "Query.getExperimentRunStats":
 		if e.complexity.Query.GetExperimentRunStats == nil {
 			break
@@ -6843,6 +6936,97 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.RunChaosExperimentResponse.NotifyID(childComplexity), true
 
+	case "RunLogChunk.finishedAt":
+		if e.complexity.RunLogChunk.FinishedAt == nil {
+			break
+		}
+
+		return e.complexity.RunLogChunk.FinishedAt(childComplexity), true
+
+	case "RunLogChunk.sequence":
+		if e.complexity.RunLogChunk.Sequence == nil {
+			break
+		}
+
+		return e.complexity.RunLogChunk.Sequence(childComplexity), true
+
+	case "RunLogChunk.startedAt":
+		if e.complexity.RunLogChunk.StartedAt == nil {
+			break
+		}
+
+		return e.complexity.RunLogChunk.StartedAt(childComplexity), true
+
+	case "RunLogChunk.text":
+		if e.complexity.RunLogChunk.Text == nil {
+			break
+		}
+
+		return e.complexity.RunLogChunk.Text(childComplexity), true
+
+	case "RunLogChunkAck.accepted":
+		if e.complexity.RunLogChunkAck.Accepted == nil {
+			break
+		}
+
+		return e.complexity.RunLogChunkAck.Accepted(childComplexity), true
+
+	case "RunLogChunkAck.sequence":
+		if e.complexity.RunLogChunkAck.Sequence == nil {
+			break
+		}
+
+		return e.complexity.RunLogChunkAck.Sequence(childComplexity), true
+
+	case "RunLogChunkAck.streamID":
+		if e.complexity.RunLogChunkAck.StreamID == nil {
+			break
+		}
+
+		return e.complexity.RunLogChunkAck.StreamID(childComplexity), true
+
+	case "RunLogStream.container":
+		if e.complexity.RunLogStream.Container == nil {
+			break
+		}
+
+		return e.complexity.RunLogStream.Container(childComplexity), true
+
+	case "RunLogStream.namespace":
+		if e.complexity.RunLogStream.Namespace == nil {
+			break
+		}
+
+		return e.complexity.RunLogStream.Namespace(childComplexity), true
+
+	case "RunLogStream.podName":
+		if e.complexity.RunLogStream.PodName == nil {
+			break
+		}
+
+		return e.complexity.RunLogStream.PodName(childComplexity), true
+
+	case "RunLogStream.source":
+		if e.complexity.RunLogStream.Source == nil {
+			break
+		}
+
+		return e.complexity.RunLogStream.Source(childComplexity), true
+
+	case "RunLogStream.status":
+		if e.complexity.RunLogStream.Status == nil {
+			break
+		}
+
+		return e.complexity.RunLogStream.Status(childComplexity), true
+
+	case "RunLogStream.streamID":
+		if e.complexity.RunLogStream.StreamID == nil {
+			break
+		}
+
+		return e.complexity.RunLogStream.StreamID(childComplexity), true
+
 	case "SSHKey.privateKey":
 		if e.complexity.SSHKey.PrivateKey == nil {
 			break
@@ -7242,6 +7426,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputProbeRequest,
 		ec.unmarshalInputRegisterAgentInput,
 		ec.unmarshalInputRegisterInfraRequest,
+		ec.unmarshalInputRunLogChunkInput,
 		ec.unmarshalInputSaveChaosExperimentRequest,
 		ec.unmarshalInputToleration,
 		ec.unmarshalInputUpdateAgentInput,
@@ -9002,6 +9187,16 @@ type Mutation {
   Query to get experiment run stats
   """
   getExperimentRunStats(projectID: ID!): GetExperimentRunStatsResponse!
+
+  """Returns captured pod logs for one node of an experiment run."""
+  getExperimentRunLogs(
+    projectID: ID!
+    experimentRunID: ID!
+    nodeID: ID!
+    streamID: ID
+    after: String
+    first: Int
+  ): ExperimentRunLogPage! @authorized
 }
 
 extend type Mutation {
@@ -9024,6 +9219,68 @@ extend type Mutation {
   stopExperiment will halt all the ongoing runs of a particular experiment
   """
   stopExperimentRuns(projectID: ID!, experimentID:String!, experimentRunID: String, notifyID: String): Boolean! @authorized
+
+  """Receives an idempotent compressed log chunk from a verified infrastructure."""
+  ingestRunLogChunk(request: RunLogChunkInput!): RunLogChunkAck!
+}
+
+enum RunLogSource {
+  WORKFLOW
+  EXPERIMENT
+  RUNNER
+}
+
+enum RunLogCaptureStatus {
+  CAPTURING
+  COMPLETE
+  PARTIAL
+}
+
+input RunLogChunkInput {
+  infraID: InfraIdentity!
+  experimentRunID: ID!
+  nodeID: ID!
+  podUID: ID!
+  podName: String!
+  namespace: String!
+  container: String!
+  source: RunLogSource!
+  sequence: Int!
+  contentBase64: String!
+  sha256: String!
+  startedAt: String
+  finishedAt: String
+  status: RunLogCaptureStatus!
+}
+
+type RunLogChunkAck {
+  streamID: ID!
+  sequence: Int!
+  accepted: Boolean!
+}
+
+type RunLogStream {
+  streamID: ID!
+  source: RunLogSource!
+  podName: String!
+  namespace: String!
+  container: String!
+  status: RunLogCaptureStatus!
+}
+
+type RunLogChunk {
+  sequence: Int!
+  text: String!
+  startedAt: String
+  finishedAt: String
+}
+
+type ExperimentRunLogPage {
+  streams: [RunLogStream!]!
+  chunks: [RunLogChunk!]!
+  nextCursor: String
+  hasMore: Boolean!
+  archived: Boolean!
 }
 
 type AgentModelOption {
@@ -9031,7 +9288,8 @@ type AgentModelOption {
   label: String!
   provider: String!
   isDefault: Boolean!
-}`, BuiltIn: false},
+}
+`, BuiltIn: false},
 	{Name: "../../../definitions/shared/chaos_infrastructure.graphqls", Input: `directive @authorized on FIELD_DEFINITION
 
 """
@@ -13553,6 +13811,21 @@ func (ec *executionContext) field_Mutation_gitopsNotifier_args(ctx context.Conte
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_ingestRunLogChunk_args(ctx context.Context, rawArgs map[string]interface{}) (map[string]interface{}, error) {
+	var err error
+	args := map[string]interface{}{}
+	var arg0 model.RunLogChunkInput
+	if tmp, ok := rawArgs["request"]; ok {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("request"))
+		arg0, err = ec.unmarshalNRunLogChunkInput2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogChunkInput(ctx, tmp)
+		if err != nil {
+			return nil, err
+		}
+	}
+	args["request"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_kubeNamespace_args(ctx context.Context, rawArgs map[string]interface{}) (map[string]interface{}, error) {
 	var err error
 	args := map[string]interface{}{}
@@ -14519,6 +14792,66 @@ func (ec *executionContext) field_Query_getEnvironment_args(ctx context.Context,
 		}
 	}
 	args["environmentID"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_getExperimentRunLogs_args(ctx context.Context, rawArgs map[string]interface{}) (map[string]interface{}, error) {
+	var err error
+	args := map[string]interface{}{}
+	var arg0 string
+	if tmp, ok := rawArgs["projectID"]; ok {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("projectID"))
+		arg0, err = ec.unmarshalNID2string(ctx, tmp)
+		if err != nil {
+			return nil, err
+		}
+	}
+	args["projectID"] = arg0
+	var arg1 string
+	if tmp, ok := rawArgs["experimentRunID"]; ok {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("experimentRunID"))
+		arg1, err = ec.unmarshalNID2string(ctx, tmp)
+		if err != nil {
+			return nil, err
+		}
+	}
+	args["experimentRunID"] = arg1
+	var arg2 string
+	if tmp, ok := rawArgs["nodeID"]; ok {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("nodeID"))
+		arg2, err = ec.unmarshalNID2string(ctx, tmp)
+		if err != nil {
+			return nil, err
+		}
+	}
+	args["nodeID"] = arg2
+	var arg3 *string
+	if tmp, ok := rawArgs["streamID"]; ok {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("streamID"))
+		arg3, err = ec.unmarshalOID2ᚖstring(ctx, tmp)
+		if err != nil {
+			return nil, err
+		}
+	}
+	args["streamID"] = arg3
+	var arg4 *string
+	if tmp, ok := rawArgs["after"]; ok {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("after"))
+		arg4, err = ec.unmarshalOString2ᚖstring(ctx, tmp)
+		if err != nil {
+			return nil, err
+		}
+	}
+	args["after"] = arg4
+	var arg5 *int
+	if tmp, ok := rawArgs["first"]; ok {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("first"))
+		arg5, err = ec.unmarshalOInt2ᚖint(ctx, tmp)
+		if err != nil {
+			return nil, err
+		}
+	}
+	args["first"] = arg5
 	return args, nil
 }
 
@@ -28467,6 +28800,247 @@ func (ec *executionContext) fieldContext_ExperimentRun_runSequence(_ context.Con
 	return fc, nil
 }
 
+func (ec *executionContext) _ExperimentRunLogPage_streams(ctx context.Context, field graphql.CollectedField, obj *model.ExperimentRunLogPage) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExperimentRunLogPage_streams(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Streams, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.RunLogStream)
+	fc.Result = res
+	return ec.marshalNRunLogStream2ᚕᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogStreamᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExperimentRunLogPage_streams(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExperimentRunLogPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "streamID":
+				return ec.fieldContext_RunLogStream_streamID(ctx, field)
+			case "source":
+				return ec.fieldContext_RunLogStream_source(ctx, field)
+			case "podName":
+				return ec.fieldContext_RunLogStream_podName(ctx, field)
+			case "namespace":
+				return ec.fieldContext_RunLogStream_namespace(ctx, field)
+			case "container":
+				return ec.fieldContext_RunLogStream_container(ctx, field)
+			case "status":
+				return ec.fieldContext_RunLogStream_status(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type RunLogStream", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExperimentRunLogPage_chunks(ctx context.Context, field graphql.CollectedField, obj *model.ExperimentRunLogPage) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExperimentRunLogPage_chunks(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Chunks, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.RunLogChunk)
+	fc.Result = res
+	return ec.marshalNRunLogChunk2ᚕᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogChunkᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExperimentRunLogPage_chunks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExperimentRunLogPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "sequence":
+				return ec.fieldContext_RunLogChunk_sequence(ctx, field)
+			case "text":
+				return ec.fieldContext_RunLogChunk_text(ctx, field)
+			case "startedAt":
+				return ec.fieldContext_RunLogChunk_startedAt(ctx, field)
+			case "finishedAt":
+				return ec.fieldContext_RunLogChunk_finishedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type RunLogChunk", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExperimentRunLogPage_nextCursor(ctx context.Context, field graphql.CollectedField, obj *model.ExperimentRunLogPage) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExperimentRunLogPage_nextCursor(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.NextCursor, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExperimentRunLogPage_nextCursor(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExperimentRunLogPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExperimentRunLogPage_hasMore(ctx context.Context, field graphql.CollectedField, obj *model.ExperimentRunLogPage) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExperimentRunLogPage_hasMore(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.HasMore, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExperimentRunLogPage_hasMore(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExperimentRunLogPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExperimentRunLogPage_archived(ctx context.Context, field graphql.CollectedField, obj *model.ExperimentRunLogPage) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExperimentRunLogPage_archived(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Archived, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExperimentRunLogPage_archived(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExperimentRunLogPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Experiments_name(ctx context.Context, field graphql.CollectedField, obj *model.Experiments) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Experiments_name(ctx, field)
 	if err != nil {
@@ -41063,6 +41637,69 @@ func (ec *executionContext) fieldContext_Mutation_stopExperimentRuns(ctx context
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_ingestRunLogChunk(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_ingestRunLogChunk(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Mutation().IngestRunLogChunk(rctx, fc.Args["request"].(model.RunLogChunkInput))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.RunLogChunkAck)
+	fc.Result = res
+	return ec.marshalNRunLogChunkAck2ᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogChunkAck(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Mutation_ingestRunLogChunk(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "streamID":
+				return ec.fieldContext_RunLogChunkAck_streamID(ctx, field)
+			case "sequence":
+				return ec.fieldContext_RunLogChunkAck_sequence(ctx, field)
+			case "accepted":
+				return ec.fieldContext_RunLogChunkAck_accepted(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type RunLogChunkAck", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_ingestRunLogChunk_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_registerInfra(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Mutation_registerInfra(ctx, field)
 	if err != nil {
@@ -47766,6 +48403,93 @@ func (ec *executionContext) fieldContext_Query_getExperimentRunStats(ctx context
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_getExperimentRunLogs(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Query_getExperimentRunLogs(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		directive0 := func(rctx context.Context) (interface{}, error) {
+			ctx = rctx // use context from middleware stack in children
+			return ec.resolvers.Query().GetExperimentRunLogs(rctx, fc.Args["projectID"].(string), fc.Args["experimentRunID"].(string), fc.Args["nodeID"].(string), fc.Args["streamID"].(*string), fc.Args["after"].(*string), fc.Args["first"].(*int))
+		}
+		directive1 := func(ctx context.Context) (interface{}, error) {
+			if ec.directives.Authorized == nil {
+				return nil, errors.New("directive authorized is not implemented")
+			}
+			return ec.directives.Authorized(ctx, nil, directive0)
+		}
+
+		tmp, err := directive1(rctx)
+		if err != nil {
+			return nil, graphql.ErrorOnPath(ctx, err)
+		}
+		if tmp == nil {
+			return nil, nil
+		}
+		if data, ok := tmp.(*model.ExperimentRunLogPage); ok {
+			return data, nil
+		}
+		return nil, fmt.Errorf(`unexpected type %T from directive, should be *github.com/litmuschaos/litmus/chaoscenter/graphql/server/graph/model.ExperimentRunLogPage`, tmp)
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.ExperimentRunLogPage)
+	fc.Result = res
+	return ec.marshalNExperimentRunLogPage2ᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐExperimentRunLogPage(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Query_getExperimentRunLogs(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "streams":
+				return ec.fieldContext_ExperimentRunLogPage_streams(ctx, field)
+			case "chunks":
+				return ec.fieldContext_ExperimentRunLogPage_chunks(ctx, field)
+			case "nextCursor":
+				return ec.fieldContext_ExperimentRunLogPage_nextCursor(ctx, field)
+			case "hasMore":
+				return ec.fieldContext_ExperimentRunLogPage_hasMore(ctx, field)
+			case "archived":
+				return ec.fieldContext_ExperimentRunLogPage_archived(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ExperimentRunLogPage", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_getExperimentRunLogs_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_getInfra(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Query_getInfra(ctx, field)
 	if err != nil {
@@ -52149,6 +52873,572 @@ func (ec *executionContext) fieldContext_RunChaosExperimentResponse_notifyID(_ c
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogChunk_sequence(ctx context.Context, field graphql.CollectedField, obj *model.RunLogChunk) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogChunk_sequence(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Sequence, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogChunk_sequence(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogChunk",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogChunk_text(ctx context.Context, field graphql.CollectedField, obj *model.RunLogChunk) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogChunk_text(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Text, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogChunk_text(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogChunk",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogChunk_startedAt(ctx context.Context, field graphql.CollectedField, obj *model.RunLogChunk) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogChunk_startedAt(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StartedAt, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogChunk_startedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogChunk",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogChunk_finishedAt(ctx context.Context, field graphql.CollectedField, obj *model.RunLogChunk) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogChunk_finishedAt(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.FinishedAt, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogChunk_finishedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogChunk",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogChunkAck_streamID(ctx context.Context, field graphql.CollectedField, obj *model.RunLogChunkAck) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogChunkAck_streamID(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StreamID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNID2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogChunkAck_streamID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogChunkAck",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogChunkAck_sequence(ctx context.Context, field graphql.CollectedField, obj *model.RunLogChunkAck) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogChunkAck_sequence(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Sequence, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogChunkAck_sequence(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogChunkAck",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogChunkAck_accepted(ctx context.Context, field graphql.CollectedField, obj *model.RunLogChunkAck) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogChunkAck_accepted(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Accepted, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogChunkAck_accepted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogChunkAck",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogStream_streamID(ctx context.Context, field graphql.CollectedField, obj *model.RunLogStream) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogStream_streamID(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StreamID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNID2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogStream_streamID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogStream",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogStream_source(ctx context.Context, field graphql.CollectedField, obj *model.RunLogStream) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogStream_source(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Source, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(model.RunLogSource)
+	fc.Result = res
+	return ec.marshalNRunLogSource2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogSource(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogStream_source(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogStream",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type RunLogSource does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogStream_podName(ctx context.Context, field graphql.CollectedField, obj *model.RunLogStream) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogStream_podName(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PodName, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogStream_podName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogStream",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogStream_namespace(ctx context.Context, field graphql.CollectedField, obj *model.RunLogStream) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogStream_namespace(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Namespace, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogStream_namespace(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogStream",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogStream_container(ctx context.Context, field graphql.CollectedField, obj *model.RunLogStream) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogStream_container(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Container, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogStream_container(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogStream",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RunLogStream_status(ctx context.Context, field graphql.CollectedField, obj *model.RunLogStream) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_RunLogStream_status(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Status, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(model.RunLogCaptureStatus)
+	fc.Result = res
+	return ec.marshalNRunLogCaptureStatus2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogCaptureStatus(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_RunLogStream_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RunLogStream",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type RunLogCaptureStatus does not have child fields")
 		},
 	}
 	return fc, nil
@@ -59915,6 +61205,124 @@ func (ec *executionContext) unmarshalInputRegisterInfraRequest(ctx context.Conte
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputRunLogChunkInput(ctx context.Context, obj interface{}) (model.RunLogChunkInput, error) {
+	var it model.RunLogChunkInput
+	asMap := map[string]interface{}{}
+	for k, v := range obj.(map[string]interface{}) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"infraID", "experimentRunID", "nodeID", "podUID", "podName", "namespace", "container", "source", "sequence", "contentBase64", "sha256", "startedAt", "finishedAt", "status"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "infraID":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("infraID"))
+			data, err := ec.unmarshalNInfraIdentity2ᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐInfraIdentity(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.InfraID = data
+		case "experimentRunID":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("experimentRunID"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ExperimentRunID = data
+		case "nodeID":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("nodeID"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.NodeID = data
+		case "podUID":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("podUID"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.PodUID = data
+		case "podName":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("podName"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.PodName = data
+		case "namespace":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("namespace"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Namespace = data
+		case "container":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("container"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Container = data
+		case "source":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("source"))
+			data, err := ec.unmarshalNRunLogSource2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogSource(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Source = data
+		case "sequence":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sequence"))
+			data, err := ec.unmarshalNInt2int(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Sequence = data
+		case "contentBase64":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentBase64"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ContentBase64 = data
+		case "sha256":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sha256"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Sha256 = data
+		case "startedAt":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("startedAt"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.StartedAt = data
+		case "finishedAt":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("finishedAt"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.FinishedAt = data
+		case "status":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("status"))
+			data, err := ec.unmarshalNRunLogCaptureStatus2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogCaptureStatus(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Status = data
+		}
+	}
+
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputSaveChaosExperimentRequest(ctx context.Context, obj interface{}) (model.SaveChaosExperimentRequest, error) {
 	var it model.SaveChaosExperimentRequest
 	asMap := map[string]interface{}{}
@@ -63114,6 +64522,62 @@ func (ec *executionContext) _ExperimentRun(ctx context.Context, sel ast.Selectio
 	return out
 }
 
+var experimentRunLogPageImplementors = []string{"ExperimentRunLogPage"}
+
+func (ec *executionContext) _ExperimentRunLogPage(ctx context.Context, sel ast.SelectionSet, obj *model.ExperimentRunLogPage) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, experimentRunLogPageImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExperimentRunLogPage")
+		case "streams":
+			out.Values[i] = ec._ExperimentRunLogPage_streams(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "chunks":
+			out.Values[i] = ec._ExperimentRunLogPage_chunks(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nextCursor":
+			out.Values[i] = ec._ExperimentRunLogPage_nextCursor(ctx, field, obj)
+		case "hasMore":
+			out.Values[i] = ec._ExperimentRunLogPage_hasMore(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "archived":
+			out.Values[i] = ec._ExperimentRunLogPage_archived(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var experimentsImplementors = []string{"Experiments"}
 
 func (ec *executionContext) _Experiments(ctx context.Context, sel ast.SelectionSet, obj *model.Experiments) graphql.Marshaler {
@@ -65876,6 +67340,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "ingestRunLogChunk":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_ingestRunLogChunk(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "registerInfra":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_registerInfra(ctx, field)
@@ -67002,6 +68473,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "getExperimentRunLogs":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_getExperimentRunLogs(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "getInfra":
 			field := field
 
@@ -68090,6 +69583,167 @@ func (ec *executionContext) _RunChaosExperimentResponse(ctx context.Context, sel
 			out.Values[i] = graphql.MarshalString("RunChaosExperimentResponse")
 		case "notifyID":
 			out.Values[i] = ec._RunChaosExperimentResponse_notifyID(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var runLogChunkImplementors = []string{"RunLogChunk"}
+
+func (ec *executionContext) _RunLogChunk(ctx context.Context, sel ast.SelectionSet, obj *model.RunLogChunk) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, runLogChunkImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RunLogChunk")
+		case "sequence":
+			out.Values[i] = ec._RunLogChunk_sequence(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "text":
+			out.Values[i] = ec._RunLogChunk_text(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "startedAt":
+			out.Values[i] = ec._RunLogChunk_startedAt(ctx, field, obj)
+		case "finishedAt":
+			out.Values[i] = ec._RunLogChunk_finishedAt(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var runLogChunkAckImplementors = []string{"RunLogChunkAck"}
+
+func (ec *executionContext) _RunLogChunkAck(ctx context.Context, sel ast.SelectionSet, obj *model.RunLogChunkAck) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, runLogChunkAckImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RunLogChunkAck")
+		case "streamID":
+			out.Values[i] = ec._RunLogChunkAck_streamID(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "sequence":
+			out.Values[i] = ec._RunLogChunkAck_sequence(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "accepted":
+			out.Values[i] = ec._RunLogChunkAck_accepted(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var runLogStreamImplementors = []string{"RunLogStream"}
+
+func (ec *executionContext) _RunLogStream(ctx context.Context, sel ast.SelectionSet, obj *model.RunLogStream) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, runLogStreamImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RunLogStream")
+		case "streamID":
+			out.Values[i] = ec._RunLogStream_streamID(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "source":
+			out.Values[i] = ec._RunLogStream_source(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "podName":
+			out.Values[i] = ec._RunLogStream_podName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "namespace":
+			out.Values[i] = ec._RunLogStream_namespace(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "container":
+			out.Values[i] = ec._RunLogStream_container(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "status":
+			out.Values[i] = ec._RunLogStream_status(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -70107,6 +71761,20 @@ func (ec *executionContext) marshalNExperimentRun2ᚖgithubᚗcomᚋlitmuschaos�
 	return ec._ExperimentRun(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNExperimentRunLogPage2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐExperimentRunLogPage(ctx context.Context, sel ast.SelectionSet, v model.ExperimentRunLogPage) graphql.Marshaler {
+	return ec._ExperimentRunLogPage(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNExperimentRunLogPage2ᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐExperimentRunLogPage(ctx context.Context, sel ast.SelectionSet, v *model.ExperimentRunLogPage) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._ExperimentRunLogPage(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNExperimentRunRequest2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐExperimentRunRequest(ctx context.Context, v interface{}) (model.ExperimentRunRequest, error) {
 	res, err := ec.unmarshalInputExperimentRunRequest(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -71663,6 +73331,153 @@ func (ec *executionContext) marshalNRunChaosExperimentResponse2ᚖgithubᚗcom�
 		return graphql.Null
 	}
 	return ec._RunChaosExperimentResponse(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNRunLogCaptureStatus2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogCaptureStatus(ctx context.Context, v interface{}) (model.RunLogCaptureStatus, error) {
+	var res model.RunLogCaptureStatus
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNRunLogCaptureStatus2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogCaptureStatus(ctx context.Context, sel ast.SelectionSet, v model.RunLogCaptureStatus) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) marshalNRunLogChunk2ᚕᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogChunkᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RunLogChunk) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNRunLogChunk2ᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogChunk(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNRunLogChunk2ᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogChunk(ctx context.Context, sel ast.SelectionSet, v *model.RunLogChunk) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._RunLogChunk(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNRunLogChunkAck2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogChunkAck(ctx context.Context, sel ast.SelectionSet, v model.RunLogChunkAck) graphql.Marshaler {
+	return ec._RunLogChunkAck(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNRunLogChunkAck2ᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogChunkAck(ctx context.Context, sel ast.SelectionSet, v *model.RunLogChunkAck) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._RunLogChunkAck(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNRunLogChunkInput2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogChunkInput(ctx context.Context, v interface{}) (model.RunLogChunkInput, error) {
+	res, err := ec.unmarshalInputRunLogChunkInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalNRunLogSource2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogSource(ctx context.Context, v interface{}) (model.RunLogSource, error) {
+	var res model.RunLogSource
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNRunLogSource2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogSource(ctx context.Context, sel ast.SelectionSet, v model.RunLogSource) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) marshalNRunLogStream2ᚕᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogStreamᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RunLogStream) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNRunLogStream2ᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogStream(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNRunLogStream2ᚖgithubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐRunLogStream(ctx context.Context, sel ast.SelectionSet, v *model.RunLogStream) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._RunLogStream(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNSSHKey2githubᚗcomᚋlitmuschaosᚋlitmusᚋchaoscenterᚋgraphqlᚋserverᚋgraphᚋmodelᚐSSHKey(ctx context.Context, sel ast.SelectionSet, v model.SSHKey) graphql.Marshaler {

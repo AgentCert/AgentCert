@@ -20,6 +20,7 @@ import (
 
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/chaos_infrastructure"
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/gitops"
+	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/pkg/runlogs"
 
 	"github.com/litmuschaos/litmus/chaoscenter/graphql/server/graph/model"
 	"github.com/tidwall/sjson"
@@ -50,6 +51,11 @@ type ChaosExperimentHandler struct {
 	chaosExperimentRunOperator *dbChaosExperimentRun.Operator
 	probeService               probe.Service
 	mongodbOperator            mongodb.MongoOperator
+	runLogService              *runlogs.Service
+}
+
+func (c *ChaosExperimentHandler) SetRunLogService(service *runlogs.Service) {
+	c.runLogService = service
 }
 
 // NewChaosExperimentHandler returns a new instance of ChaosWorkflowHandler
@@ -312,6 +318,15 @@ func (c *ChaosExperimentHandler) DeleteChaosExperiment(ctx context.Context, proj
 		err = c.chaosExperimentRunService.ProcessExperimentRunDelete(ctx, query, workflowRunID, workflowRun, workflow, username, r)
 		if err != nil {
 			return false, err
+		}
+		if c.runLogService != nil {
+			go func() {
+				cleanupCtx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+				defer cancel()
+				if err := c.runLogService.DeleteRun(cleanupCtx, workflowRun.ProjectID, workflowRun.ExperimentRunID); err != nil {
+					logrus.WithError(err).Warn("failed to remove archived run logs; bucket lifecycle will expire them")
+				}
+			}()
 		}
 	}
 

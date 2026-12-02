@@ -38,7 +38,8 @@ Two root causes:
 
 ### 1. Set kubeconfig env vars in `.env`
 
-Add (or confirm) these two lines in [.env](../.env) so the GraphQL process
+Add (or confirm) these two lines in the monorepo-root `.env` (see
+[`.env.example`](../../.env.example)) so the GraphQL process
 picks the converted kubeconfig at startup:
 
 ```env
@@ -47,7 +48,7 @@ KUBE_CONFIG_FILE_PATH=/home/devik/.kube/config
 ```
 
 The startup script
-[scripts/azure_build/start-agentcert-v2.sh](../scripts/azure_build/start-agentcert-v2.sh)
+[scripts/azure_build/start-agentcert-v2.sh](../../scripts/azure_build/start-agentcert-v2.sh)
 copies `$KUBECONFIG` into a runtime-only file
 `${PID_DIR}/kubeconfig.wsl` and rewrites paths/ports there. The original file
 under `~/.kube/config` is never modified.
@@ -66,7 +67,7 @@ mkdir -p ~/.kube && cp /mnt/c/Users/$USER/.kube/config ~/.kube/config
 
 ### 2. Conversion logic (Windows -> WSL paths)
 
-In [start-agentcert-v2.sh](../scripts/azure_build/start-agentcert-v2.sh)
+In [start-agentcert-v2.sh](../../scripts/azure_build/start-agentcert-v2.sh)
 (see lines 478-515 for the live block):
 
 ```bash
@@ -166,11 +167,11 @@ KUBECONFIG=/tmp/agentcert-runtime/kubeconfig.wsl kubectl get ns
 |--------|-------|--------|
 | `host must be a URL or a host:port pair: "http/mnt/s/..."` | Step 3 regex too greedy | Use the patched regex with `(:[[:space:]]+)` prefix |
 | `dial tcp 127.0.0.1:<old port>: connect: connection refused` | Stale minikube port | Re-run port refresh or restart the stack |
-| `unable to load in-cluster configuration` | `KUBECONFIG` env var not exported to the GraphQL process | Confirm both `KUBECONFIG` and `KUBE_CONFIG_FILE_PATH` are in [.env](../.env) |
+| `unable to load in-cluster configuration` | `KUBECONFIG` env var not exported to the GraphQL process | Confirm both `KUBECONFIG` and `KUBE_CONFIG_FILE_PATH` are in the monorepo-root `.env` |
 | `open /home/devik/.kube/config: no such file or directory` | WSL home doesn't have the kubeconfig | `cp /mnt/c/Users/devik/.kube/config /home/devik/.kube/config` |
 | `Permission denied` writing `/tmp/agentcert-runtime/kubeconfig.wsl` | File owned by root from a previous sudo run | `sudo chown $(id -un):$(id -gn) /tmp/agentcert-runtime/kubeconfig.wsl` |
 
 ## References
 
-- Conversion logic: [start-agentcert-v2.sh#L478-L515](../scripts/azure_build/start-agentcert-v2.sh#L478-L515)
-- Env file: [.env](../.env)
+- Conversion logic: [start-agentcert-v2.sh](../../scripts/azure_build/start-agentcert-v2.sh)
+- Env template: [`.env.example`](../../.env.example)

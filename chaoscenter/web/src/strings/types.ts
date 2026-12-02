@@ -513,7 +513,15 @@ export interface StringsMap {
   'llmModelsDescription': unknown
   'loading': unknown
   'local': unknown
+  'logArchiveUnavailable': unknown
+  'logCapturePartial': unknown
+  'logCapturePending': unknown
+  'logEmpty': unknown
   'logErrorMessage': unknown
+  'logFollowLive': unknown
+  'logPage': PrimitiveObject<'page'>
+  'logPauseFollow': unknown
+  'logStream': unknown
   'loginDescription': unknown
   'loginToContinue': unknown
   'logs': unknown

@@ -22,7 +22,7 @@ pkg/apps_registry/
 
 (Smaller than `agent_registry` — no helm bridge or health scheduler. App
 installation goes through the
-[`agent-charts/install-app`](../../app-charts/install-app/) image dispatched by the
+[`app-charts/install-app`](../../app-charts/install-app/) image dispatched by the
 subscriber, not via in-process helm calls from the GraphQL server.)
 
 ---

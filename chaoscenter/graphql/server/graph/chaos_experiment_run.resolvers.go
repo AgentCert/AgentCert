@@ -83,6 +83,17 @@ func (r *mutationResolver) StopExperimentRuns(ctx context.Context, projectID str
 	return uiResponse, nil
 }
 
+// IngestRunLogChunk is the resolver for the ingestRunLogChunk field.
+func (r *mutationResolver) IngestRunLogChunk(ctx context.Context, request model.RunLogChunkInput) (*model.RunLogChunkAck, error) {
+	if request.InfraID == nil {
+		return nil, errors.New("infrastructure identity is required")
+	}
+	if _, err := r.chaosInfrastructureService.VerifyInfra(*request.InfraID); err != nil {
+		return nil, err
+	}
+	return r.runLogService.Ingest(ctx, request)
+}
+
 // ListAgentModelOptions is the resolver for the listAgentModelOptions field.
 func (r *queryResolver) ListAgentModelOptions(ctx context.Context, projectID string) ([]*model.AgentModelOption, error) {
 	err := authorization.ValidateRole(ctx, projectID,
@@ -158,4 +169,14 @@ func (r *queryResolver) GetExperimentRunStats(ctx context.Context, projectID str
 		return nil, err
 	}
 	return uiResponse, err
+}
+
+// GetExperimentRunLogs is the resolver for the getExperimentRunLogs field.
+func (r *queryResolver) GetExperimentRunLogs(ctx context.Context, projectID string, experimentRunID string, nodeID string, streamID *string, after *string, first *int) (*model.ExperimentRunLogPage, error) {
+	if err := authorization.ValidateRole(ctx, projectID,
+		authorization.MutationRbacRules[authorization.GetWorkflowRun],
+		model.InvitationAccepted.String()); err != nil {
+		return nil, err
+	}
+	return r.runLogService.Page(ctx, projectID, experimentRunID, nodeID, streamID, after, first)
 }
