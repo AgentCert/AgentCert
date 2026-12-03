@@ -181,7 +181,7 @@ export default function CertificationStatusPanel({
 
   let retriggerLabel = 'Re-trigger';
   if (hasNewRuns && isReady) {
-    retriggerLabel = `Re-generate (${plural((totalExperimentRuns ?? 0) - certifiedCount, 'new run')})`;
+    retriggerLabel = `Re-generate (${plural((totalExperimentRuns ?? 0) - alreadyInPipeline, 'new run')})`;
   } else if (hasBucketingFailure) {
     retriggerLabel = `Retry ${plural(pendingBucketingCount, 'failed run')}`;
   }
