@@ -493,3 +493,32 @@ func TestValidateAliases(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentModelOptionsOffersSelectableConfigModels(t *testing.T) {
+	platformEnv(t, map[string]string{"GEMINI_API_KEY": "g", "FLASH_AGENT_MODEL": "claude-opus-5-5"})
+	gateway := newFakeGateway()
+	gateway.served["c1"] = RemoteModel{Alias: "claude-opus-5-5", ModelID: "c1", AgentSelectable: true, Label: "Claude Opus 5.5", Provider: "bedrock/us.anthropic.claude-opus-5-5"}
+	gateway.served["c2"] = RemoteModel{Alias: "not-flagged", ModelID: "c2", Provider: "gemini/x"}
+	gateway.served["c3"] = RemoteModel{Alias: "gemini-3-flash", ModelID: "c3", AgentSelectable: true, Provider: "gemini/gemini-3-flash-preview"}
+	gateway.served["c4"] = RemoteModel{Alias: "db-flagged", ModelID: "c4", DBModel: true, AgentSelectable: true}
+	store := newFakeStore(storedModel("m1", projectA, "gpt-4o-bench", dbModelConfig.Active))
+	svc := newTestService(store, gateway, fakeRuns{}, fakeExperiments{}, testNow)
+
+	options := svc.AgentModelOptions(context.Background(), projectA)
+	var aliases []string
+	for _, option := range options {
+		aliases = append(aliases, option.Alias)
+	}
+	if strings.Join(aliases, ",") != "gemini-3-flash,gemini-2.5-flash,gemini-2.5-flash-lite,claude-opus-5-5,gpt-4o-bench" {
+		t.Fatalf("options = %v; want platform models, the flagged config model once, then the project model", aliases)
+	}
+	claude := options[3]
+	if claude.Label != "Claude Opus 5.5 (Amazon Bedrock)" || claude.Provider != "Amazon Bedrock" || !claude.IsDefault {
+		t.Fatalf("config option = %+v", claude)
+	}
+
+	gateway.listErr = errors.New("litellm down")
+	if got := svc.AgentModelOptions(context.Background(), projectA); len(got) != 4 {
+		t.Fatalf("without LiteLLM Studio must still get the platform and project models, got %d", len(got))
+	}
+}
