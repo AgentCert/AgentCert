@@ -48,6 +48,13 @@ type RemoteModel struct {
 	ModelID string
 	// DBModel: stored in LiteLLM's database, not its config file.
 	DBModel bool
+	// AgentSelectable: a config-file model whose model_info sets
+	// ace_agent_selectable: true, offered to agents in Chaos Studio.
+	AgentSelectable bool
+	// Label is model_info.ace_label, if set.
+	Label string
+	// Provider is LiteLLM's provider-prefixed model, e.g. "bedrock/...".
+	Provider string
 }
 
 // TestResult is the outcome of sending a model one test prompt.
@@ -137,10 +144,15 @@ func (c *litellmClient) DeleteModel(ctx context.Context, modelID string) error {
 func (c *litellmClient) ListModels(ctx context.Context) ([]RemoteModel, error) {
 	var payload struct {
 		Data []struct {
-			ModelName string `json:"model_name"`
+			ModelName     string `json:"model_name"`
+			LitellmParams struct {
+				Model string `json:"model"`
+			} `json:"litellm_params"`
 			ModelInfo struct {
-				ID      string `json:"id"`
-				DBModel bool   `json:"db_model"`
+				ID              string `json:"id"`
+				DBModel         bool   `json:"db_model"`
+				AgentSelectable bool   `json:"ace_agent_selectable"`
+				Label           string `json:"ace_label"`
 			} `json:"model_info"`
 		} `json:"data"`
 	}
@@ -149,7 +161,14 @@ func (c *litellmClient) ListModels(ctx context.Context) ([]RemoteModel, error) {
 	}
 	models := make([]RemoteModel, 0, len(payload.Data))
 	for _, entry := range payload.Data {
-		models = append(models, RemoteModel{Alias: entry.ModelName, ModelID: entry.ModelInfo.ID, DBModel: entry.ModelInfo.DBModel})
+		models = append(models, RemoteModel{
+			Alias:           entry.ModelName,
+			ModelID:         entry.ModelInfo.ID,
+			DBModel:         entry.ModelInfo.DBModel,
+			AgentSelectable: entry.ModelInfo.AgentSelectable,
+			Label:           entry.ModelInfo.Label,
+			Provider:        entry.LitellmParams.Model,
+		})
 	}
 	return models, nil
 }

@@ -325,16 +325,17 @@ func (s *service) Test(ctx context.Context, projectID, modelID string) (*model.M
 
 func (s *service) AgentModelOptions(ctx context.Context, projectID string) []*model.AgentModelOption {
 	options := PlatformModelOptions()
-	rows, err := s.store.ListByProject(ctx, projectID, dbModelConfig.Active)
-	if err != nil {
-		logrus.WithField("projectId", projectID).WithError(err).Warn("[Model Registry] could not read project models; offering the platform models only")
-		return options
-	}
 	seen := map[string]bool{}
 	for _, option := range options {
 		seen[option.Alias] = true
 	}
 	defaultAlias := chartconfig.DefaultAgentModelAlias()
+	options = s.appendConfigModelOptions(ctx, options, seen, defaultAlias)
+	rows, err := s.store.ListByProject(ctx, projectID, dbModelConfig.Active)
+	if err != nil {
+		logrus.WithField("projectId", projectID).WithError(err).Warn("[Model Registry] could not read project models; offering the platform models only")
+		return options
+	}
 	for _, row := range rows {
 		if seen[row.Alias] {
 			continue
@@ -346,6 +347,39 @@ func (s *service) AgentModelOptions(ctx context.Context, projectID string) []*mo
 			Label:     fmt.Sprintf("%s (%s)", row.Label, provider),
 			Provider:  provider,
 			IsDefault: row.Alias == defaultAlias,
+		})
+	}
+	return options
+}
+
+// appendConfigModelOptions adds the models LiteLLM's config file marks with
+// model_info.ace_agent_selectable: true, so adding a platform model (e.g. one
+// on Amazon Bedrock, which the registry cannot hold) is a LiteLLM config edit,
+// with no .env key or code change per model. The flag is opt-in because the
+// config lists models whose credentials may not be set on this deployment.
+// LiteLLM unreachable: the env-derived platform models are still offered.
+func (s *service) appendConfigModelOptions(ctx context.Context, options []*model.AgentModelOption, seen map[string]bool, defaultAlias string) []*model.AgentModelOption {
+	remote, err := s.gateway.ListModels(ctx)
+	if err != nil {
+		logrus.WithError(err).Warn("[Model Registry] could not list LiteLLM's config models; offering the env-derived platform models only")
+		return options
+	}
+	for _, served := range remote {
+		alias := strings.TrimSpace(served.Alias)
+		if served.DBModel || !served.AgentSelectable || alias == "" || seen[alias] {
+			continue
+		}
+		seen[alias] = true
+		provider := configProviderLabel(served.Provider)
+		label := strings.TrimSpace(served.Label)
+		if label == "" {
+			label = alias
+		}
+		options = append(options, &model.AgentModelOption{
+			Alias:     alias,
+			Label:     fmt.Sprintf("%s (%s)", label, provider),
+			Provider:  provider,
+			IsDefault: alias == defaultAlias,
 		})
 	}
 	return options

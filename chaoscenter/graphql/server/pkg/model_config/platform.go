@@ -77,3 +77,25 @@ func isPlatformAlias(alias string) bool {
 	}
 	return false
 }
+
+// configProviderLabel names the provider of a LiteLLM config model from its
+// provider-prefixed model string, e.g. "bedrock/us.anthropic..." -> "Amazon Bedrock".
+func configProviderLabel(litellmModel string) string {
+	prefixes := []struct{ prefix, label string }{
+		{"bedrock/", "Amazon Bedrock"},
+		{"anthropic/", "Anthropic"},
+		{"vertex_ai/", "Vertex AI"},
+		{"gemini/", "Gemini"},
+		{"azure/", "Azure OpenAI"},
+		{"openai/", "OpenAI"},
+		{"openrouter/", "OpenRouter"},
+		{"ollama_chat/", "Ollama"},
+		{"ollama/", "Ollama"},
+	}
+	for _, p := range prefixes {
+		if strings.HasPrefix(litellmModel, p.prefix) {
+			return p.label
+		}
+	}
+	return "LiteLLM"
+}
